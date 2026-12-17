@@ -46,6 +46,9 @@ HOME=/
 PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export HOME PATH
 
+# The environment is already clean; see rc_clean_env in rc.conf(5).
+_rc_env_clean=1
+
 if ! [ -c /dev/null ]; then
 	echo "/dev is not populated" >&2
 	exit 1

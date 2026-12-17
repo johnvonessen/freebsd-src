@@ -131,8 +131,108 @@ wait_for_pids_progress_body()
 	    /bin/sh -c ". /etc/rc.subr; wait_for_pids $a $b $c"
 }
 
+#
+# Write an rc.d-style script that records the environment its start
+# method runs with.  Arguments: script path, value of rc_clean_env.
+#
+_clean_env_script()
+{
+	cat > "$1" <<-LITERAL
+	#!/bin/sh
+	. /etc/rc.subr
+	name=clean_env_test
+	_out="\$2"
+	_arg3="\$3"
+	rc_clean_env="$2"
+	start_cmd="clean_env_test_start"
+	stop_cmd=":"
+	clean_env_test_start()
+	{
+		/usr/bin/env > "\$_out"
+		printf "%s\\n" "\$_arg3" > "\$_out.arg"
+	}
+	run_rc_command "\$1"
+	LITERAL
+	chmod +x "$1"
+}
+
+atf_test_case clean_env_yes
+clean_env_yes_head()
+{
+	atf_set "descr" "Verify that rc_clean_env=YES gives a directly " \
+		"executed rc.d script the same environment as service(8)"
+}
+
+clean_env_yes_body()
+{
+	_clean_env_script "$PWD/script" YES
+	atf_check -s exit:0 -o empty -e empty \
+		env HOME=/root PATH=/usr/bin:/bin:/usr/local/bin \
+		LEAKED_SECRET=hunter2 "$PWD/script" onestart "$PWD/env.out"
+	atf_check -s exit:0 -o match:"^HOME=/$" cat env.out
+	atf_check -s exit:0 -o match:"^PATH=/sbin:/bin:/usr/sbin:/usr/bin$" \
+		cat env.out
+	atf_check -s not-exit:0 grep -q "^LEAKED_SECRET=" env.out
+	atf_check -s not-exit:0 grep -q "^_rc_env_clean=" env.out
+}
+
+atf_test_case clean_env_args
+clean_env_args_head()
+{
+	atf_set "descr" "Verify that rc_clean_env=YES preserves all " \
+		"arguments of a directly executed rc.d script"
+}
+
+clean_env_args_body()
+{
+	_clean_env_script "$PWD/script" YES
+	atf_check -s exit:0 -o empty -e empty \
+		"$PWD/script" onestart "$PWD/env.out" "it's a \$test"
+	atf_check -s exit:0 -o inline:"it's a \$test\n" cat env.out.arg
+	atf_check -s exit:0 -o match:"^PATH=/sbin:/bin:/usr/sbin:/usr/bin$" \
+		cat env.out
+}
+
+atf_test_case clean_env_no
+clean_env_no_head()
+{
+	atf_set "descr" "Verify that rc_clean_env=NO preserves the " \
+		"environment of a directly executed rc.d script"
+}
+
+clean_env_no_body()
+{
+	_clean_env_script "$PWD/script" NO
+	atf_check -s exit:0 -o empty -e empty \
+		env LEAKED_SECRET=hunter2 "$PWD/script" onestart "$PWD/env.out"
+	atf_check -s exit:0 -o match:"^LEAKED_SECRET=hunter2$" cat env.out
+}
+
+atf_test_case clean_env_already_clean
+clean_env_already_clean_head()
+{
+	atf_set "descr" "Verify that rc_clean_env=YES does not re-execute " \
+		"a script started by service(8) or rc(8), and that the " \
+		"marker is not passed on to the service"
+}
+
+clean_env_already_clean_body()
+{
+	_clean_env_script "$PWD/script" YES
+	# service -E variables must survive; a re-exec would drop them.
+	atf_check -s exit:0 -o empty -e empty \
+		env _rc_env_clean=1 SERVICE_E_VAR=kept \
+		"$PWD/script" onestart "$PWD/env.out"
+	atf_check -s exit:0 -o match:"^SERVICE_E_VAR=kept$" cat env.out
+	atf_check -s not-exit:0 grep -q "^_rc_env_clean=" env.out
+}
+
 atf_init_test_cases()
 {
+	atf_add_test_case clean_env_already_clean
+	atf_add_test_case clean_env_args
+	atf_add_test_case clean_env_no
+	atf_add_test_case clean_env_yes
 	atf_add_test_case no_cycles
 	atf_add_test_case oomprotect_all
 	atf_add_test_case oomprotect_yes

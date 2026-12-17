@@ -25,7 +25,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd December 9, 2026
+.Dd December 17, 2026
 .Dt RC.CONF 5
 .Os
 .Sh NAME
@@ -145,6 +145,37 @@ If set to
 show
 .Dq Starting foo:
 when faststart is used (e.g., at boot time).
+.It Va rc_clean_env
+.Pq Vt bool
+If set to
+.Dq Li YES ,
+rc.d scripts that are executed directly, rather than by
+.Xr rc 8
+or
+.Xr service 8 ,
+re-execute themselves with the same environment that
+.Xr service 8
+provides:
+an empty environment with
+.Ev HOME
+set to
+.Pa / ,
+.Ev PATH
+set to
+.Pa /sbin:/bin:/usr/sbin:/usr/bin ,
+and the
+.Dq daemon
+login class from
+.Xr login.conf 5
+applied.
+This prevents the invoking user's environment from being passed on to
+the service.
+Variables intended for a service can be set with
+.Va ${name}_env
+or
+.Va ${name}_env_file .
+The default is
+.Dq Li NO .
 .It Va early_late_divider
 .Pq Vt str
 The name of the script that should be used as the

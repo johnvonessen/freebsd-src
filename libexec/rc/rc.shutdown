@@ -42,6 +42,9 @@ HOME=/
 PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin
 export HOME PATH
 
+# The environment is already clean; see rc_clean_env in rc.conf(5).
+_rc_env_clean=1
+
 rc_shutdown=${1:-"unspecified"}
 
 . /etc/rc.subr

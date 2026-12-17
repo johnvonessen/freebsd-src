@@ -22,7 +22,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd August 2, 2025
+.Dd December 17, 2026
 .Dt SERVICE 8
 .Os
 .Sh NAME
@@ -139,6 +139,13 @@ at boot time.
 If the
 .Fl E
 option is used, the corresponding variable is set accordingly.
+.Pp
+An rc.d script executed directly, rather than by
+.Nm ,
+inherits the environment of the invoking user unless
+.Va rc_clean_env
+is enabled in
+.Xr rc.conf 5 .
 .Sh EXIT STATUS
 .Ex -std
 .Sh EXAMPLES

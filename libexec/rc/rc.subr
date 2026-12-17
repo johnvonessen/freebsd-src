@@ -43,6 +43,23 @@ fi
 
 _rc_subr_loaded="YES"
 
+# Save the arguments of a script that may need to be re-executed with a
+# clean environment by run_rc_command (see rc_clean_env in rc.conf(5)).
+# When sourced, "$@" holds the arguments of the sourcing script.
+if [ -z "${_rc_env_clean}" ]; then
+	_rc_orig_args=
+	for _rc_a in "$@"; do
+		case "$_rc_a" in
+		*\'*)
+			_rc_a=$(printf '%s\n' "$_rc_a" |
+			    /usr/bin/sed "s/'/'\\\\''/g")
+			;;
+		esac
+		_rc_orig_args="${_rc_orig_args} '${_rc_a}'"
+	done
+	unset _rc_a
+fi
+
 SYSCTL="/sbin/sysctl"
 SYSCTL_N="${SYSCTL} -n"
 SYSCTL_W="${SYSCTL}"
@@ -1098,6 +1115,25 @@ run_rc_command()
 		err 3 'run_rc_command: $name is not set.'
 	fi
 
+	# If rc_clean_env is enabled and this script was invoked directly
+	# (i.e., not from /etc/rc, /etc/rc.shutdown or service(8), which
+	# already provide a clean environment), re-execute it with the same
+	# environment service(8) uses, so that the invoking user's
+	# environment is not leaked to the service.  The marker is kept as
+	# an unexported shell variable so that it is not passed on to the
+	# service itself.
+	if [ -z "${_rc_env_clean}" ] && [ -n "${rc_clean_env}" ] &&
+	    checkyesno rc_clean_env; then
+		eval exec /usr/bin/env -i -L -/daemon HOME=/ \
+		    PATH=/sbin:/bin:/usr/sbin:/usr/bin _rc_env_clean=1 \
+		    '"$0"' "${_rc_orig_args}"
+	fi
+	unset _rc_orig_args
+	if [ -n "${_rc_env_clean}" ]; then
+		unset _rc_env_clean
+		_rc_env_clean=1
+	fi
+
 	DebugOn rc:all rc:all:$rc_arg rc:$name rc:$name:$rc_arg $name:$rc_arg
 
 	# Don't repeat the first argument when passing additional command-
@@ -2004,7 +2040,8 @@ boottrace_fn()
 	_file=$1
 	_arg=$2
 
-	_boot="${_boot}" rc_fast="${rc_fast}" autoboot="${autoboot}" \
+	_rc_env_clean=1 _boot="${_boot}" rc_fast="${rc_fast}" \
+	    autoboot="${autoboot}" \
 	    $boottrace_cmd "$_file" "$_arg"
 }
 
